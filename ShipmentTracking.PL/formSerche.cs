@@ -63,14 +63,14 @@ namespace ShipmentTracking.PL
             }
 
             // باقي المعايير اختيارية — الفارغ يُتجاهل
-            string sender = string.IsNullOrWhiteSpace(textBox3.Text) ? null : textBox3.Text.Trim();
+            string senderName = string.IsNullOrWhiteSpace(textBox3.Text) ? null : textBox3.Text.Trim();
             string receiver = string.IsNullOrWhiteSpace(textBox2.Text) ? null : textBox2.Text.Trim();
             string status = string.IsNullOrWhiteSpace(cmbStatus.Text) ? null : cmbStatus.Text.Trim();
             DateTime? date = dtpDate.Checked ? (DateTime?)dtpDate.Value.Date : null;
 
             try
             {
-                dataGridView1.DataSource = new ShipmentService().SearchShipments(shipmentId, sender, receiver, status, date);
+                dataGridView1.DataSource = new ShipmentService().SearchShipments(shipmentId, senderName, receiver, status, date);
             }
             catch (Exception ex)
             {
