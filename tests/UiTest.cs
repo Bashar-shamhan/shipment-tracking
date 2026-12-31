@@ -351,7 +351,10 @@ class UiTest
 
     static int ParseId(string text)
     {
-        Match m = Regex.Match(text, @"(\d+)\s*$");
+        // The collected dialog text also carries the dialog title ("نجاح") and
+        // window-chrome names after the message, so the id is not at the end
+        // of the string: read the number that follows "رقم التتبع:" itself.
+        Match m = Regex.Match(text, @"رقم التتبع:\s*(\d+)");
         if (!m.Success) throw new Exception("no id in message: " + text);
         return int.Parse(m.Groups[1].Value);
     }
