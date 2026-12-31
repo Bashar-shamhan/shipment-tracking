@@ -19,6 +19,7 @@ class UiTest
         try
         {
             app = Process.Start(args[0]);
+            DismissForeignDialogs();
 
             AutomationElement login = WaitForWindow("Form1", 20);
             Check(login != null, "login window opened");
@@ -205,8 +206,35 @@ class UiTest
 
     static AutomationElement FindDialog()
     {
-        return AutomationElement.RootElement.FindFirst(TreeScope.Children,
+        // Only dialogs owned by the app itself: the runner can show its own
+        // system dialogs (e.g. a paging-file warning) that share the same
+        // window class and must never be mistaken for the app's MessageBox.
+        Condition cond = new AndCondition(
+            new PropertyCondition(AutomationElement.ClassNameProperty, "#32770"),
+            new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id));
+        return AutomationElement.RootElement.FindFirst(TreeScope.Children, cond);
+    }
+
+    static void DismissForeignDialogs()
+    {
+        AutomationElementCollection all = AutomationElement.RootElement.FindAll(TreeScope.Children,
             new PropertyCondition(AutomationElement.ClassNameProperty, "#32770"));
+        foreach (AutomationElement d in all)
+        {
+            if (d.Current.ProcessId == app.Id) continue;
+            AutomationElement btn = d.FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.NameProperty, "OK"));
+            if (btn == null)
+            {
+                btn = d.FindFirst(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+            }
+            if (btn != null)
+            {
+                try { Click(btn); } catch { }
+            }
+        }
+        Thread.Sleep(500);
     }
 
     static string GetDialogText(AutomationElement dlg)
