@@ -47,6 +47,10 @@ jobs:
           & $csc /nologo /target:exe /out:tests\SmokeTest.exe /r:System.dll /r:System.Data.dll /r:System.Configuration.dll /r:ShipmentTracking.PL\bin\Release\ShipmentTracking.BLL.dll /r:ShipmentTracking.PL\bin\Release\ShipmentTracking.DAL.dll tests\SmokeTest.cs
           if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
 
+      - name: Copy dependencies for smoke test
+        shell: powershell
+        run: Copy-Item ShipmentTracking.PL\bin\Release\*.dll tests\
+
       - name: Run smoke test
         shell: powershell
         run: |
