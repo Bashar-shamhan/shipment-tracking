@@ -211,10 +211,11 @@ class UiTest
 
     static string GetDialogText(AutomationElement dlg)
     {
+        // Collect the name of every descendant element: the message text may sit
+        // in a Text, Pane or other element depending on the dialog.
         string text = "";
-        AutomationElementCollection texts = dlg.FindAll(TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text));
-        foreach (AutomationElement t in texts)
+        AutomationElementCollection all = dlg.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+        foreach (AutomationElement t in all)
         {
             if (!string.IsNullOrEmpty(t.Current.Name)) text += t.Current.Name + " ";
         }
@@ -227,7 +228,13 @@ class UiTest
         while (DateTime.Now < end)
         {
             AutomationElement dlg = FindDialog();
-            if (dlg != null) return GetDialogText(dlg);
+            if (dlg != null)
+            {
+                Thread.Sleep(500);
+                string text = GetDialogText(dlg);
+                Console.WriteLine("DIALOG: " + text);
+                return text;
+            }
             Thread.Sleep(250);
         }
         throw new Exception("no dialog appeared");
