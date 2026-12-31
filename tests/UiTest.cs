@@ -341,7 +341,7 @@ class UiTest
     static void SaveScreenshot(AutomationElement window, string path)
     {
         // Decisive evidence: a picture of the form as a human sees it.
-        Rect r = window.Current.BoundingRectangle;
+        System.Windows.Rect r = window.Current.BoundingRectangle;
         int x = (int)r.Left, y = (int)r.Top, w = (int)r.Width, h = (int)r.Height;
         if (w <= 0 || h <= 0) { Console.WriteLine("DIAG: screenshot skipped, window rect is empty"); return; }
         using (Bitmap bmp = new Bitmap(w, h))
