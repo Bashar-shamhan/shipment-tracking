@@ -1,0 +1,297 @@
+﻿using System;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Automation;
+
+// UI test for the shipment-tracking WinForms app (BLL/DAL already covered by SmokeTest).
+// Drives the real application window by window via UI Automation:
+// login (wrong + correct), add shipment (with and without GPS coords),
+// track, view-all + update location, search, map (no-coords + with-coords), logout.
+// Exit code 0 = all checks passed. C# 5 compatible (compiled with the .NET Framework csc.exe).
+class UiTest
+{
+    static Process app;
+
+    static int Main(string[] args)
+    {
+        if (args.Length == 0) { Console.WriteLine("UI TEST FAILED: exe path argument missing"); return 1; }
+        try
+        {
+            app = Process.Start(args[0]);
+
+            AutomationElement login = WaitForWindow("Form1", 20);
+            Check(login != null, "login window opened");
+
+            // wrong password first
+            SetText(FindById(login, "textBox1"), "admin");
+            SetText(FindById(login, "textBox2"), "wrong");
+            Click(FindById(login, "button1"));
+            string msg = WaitForDialogText(10);
+            Check(msg.Contains("غير صحيحة"), "wrong password shows error");
+            DismissDialog();
+            Check(WaitForWindow("Form1", 5) != null, "login window still open after failed login");
+
+            // correct login
+            SetText(FindById(login, "textBox1"), "admin");
+            SetText(FindById(login, "textBox2"), "admin123");
+            Click(FindById(login, "button1"));
+            msg = WaitForDialogText(10);
+            Check(msg.Contains("تم تسجيل الدخول"), "login success message");
+            DismissDialog();
+
+            AutomationElement menu = WaitForWindow("control", 15);
+            Check(menu != null, "main menu opened");
+
+            // add shipment A (with coords)
+            Click(FindById(menu, "bhju"));
+            AutomationElement add = WaitForWindow("AddShipmentForm", 15);
+            Check(add != null, "add form opened");
+            SetText(FindById(add, "txtSender"), "اختبار واجهة");
+            SetText(FindById(add, "txtReceiver"), "مستلم واجهة");
+            SetText(FindById(add, "txtCurrentLocation"), "صنعاء");
+            SetText(FindById(add, "txtShipmentDate"), "2026-12-31");
+            SetText(FindById(add, "txtLatitude"), "15.3694");
+            SetText(FindById(add, "txtLongitude"), "44.1910");
+            SetText(FindById(add, "comboBoxStatus"), "جديد");
+            Click(FindById(add, "btnSaveShipment"));
+            msg = WaitForDialogText(10);
+            Check(msg.Contains("تم حفظ الشحنة بنجاح"), "add shipment A saved");
+            int idA = ParseId(msg);
+            Check(idA > 0, "add shipment A id = " + idA);
+            DismissDialog();
+
+            // add shipment B (empty coords - the old crash case)
+            SetText(FindById(add, "txtSender"), "اختبار بلا إحداثيات");
+            SetText(FindById(add, "txtReceiver"), "مستلم ب");
+            SetText(FindById(add, "txtCurrentLocation"), "حجة");
+            SetText(FindById(add, "txtShipmentDate"), "2026-12-31");
+            SetText(FindById(add, "txtLatitude"), "");
+            SetText(FindById(add, "txtLongitude"), "");
+            SetText(FindById(add, "comboBoxStatus"), "في الطريق");
+            Click(FindById(add, "btnSaveShipment"));
+            msg = WaitForDialogText(10);
+            Check(msg.Contains("تم حفظ الشحنة بنجاح"), "add shipment B (empty coords) saved");
+            int idB = ParseId(msg);
+            Check(idB > idA, "add shipment B id = " + idB);
+            DismissDialog();
+            CloseWindow(add);
+
+            // track A
+            Click(FindById(menu, "desy"));
+            AutomationElement track = WaitForWindow("FormTrackShipment", 15);
+            Check(track != null, "track form opened");
+            SetText(FindById(track, "txtTrackingNumber"), idA.ToString());
+            Click(FindById(track, "btnTrack"));
+            Thread.Sleep(2000);
+            Check(GetText(FindById(track, "lblSender")).Contains("اختبار واجهة"), "track shows sender");
+            Check(GetText(FindById(track, "lblStatus")).Contains("جديد"), "track shows status");
+            Check(GetText(FindById(track, "lblCurrentLocation")).Contains("صنعاء"), "track shows location");
+            Check(GetText(FindById(track, "lblCurrentLocation")).Contains("15.3694"), "track shows coords");
+            CloseWindow(track);
+
+            // view all + update location
+            Click(FindById(menu, "bfsew"));
+            AutomationElement view = WaitForWindow("FormViewShipments", 15);
+            Check(view != null, "view-all form opened");
+            Click(FindById(view, "btnLoadShipments"));
+            Thread.Sleep(2000);
+            Check(GridRowCount(view, "dataGridViewShipments") >= 4, "view-all grid has rows");
+            Check(GridContainsText(view, "dataGridViewShipments", "اختبار واجهة"), "view-all grid contains UI shipment");
+            SetText(FindById(view, "txtTrackingNumber"), idA.ToString());
+            SetText(FindById(view, "txtNewLocation"), "تعز");
+            Click(FindById(view, "btnUpdateLocation"));
+            msg = WaitForDialogText(10);
+            Check(msg.Contains("تم تحديث الموقع الحالي بنجاح"), "update location via UI");
+            DismissDialog();
+            CloseWindow(view);
+
+            // search by sender
+            Click(FindById(menu, "vcsd"));
+            AutomationElement search = WaitForWindow("formSerche", 15);
+            Check(search != null, "search form opened");
+            SetText(FindById(search, "textBox3"), "اختبار واجهة");
+            Click(FindById(search, "btnSearch"));
+            Thread.Sleep(2000);
+            Check(GridRowCount(search, "dataGridView1") >= 1, "search grid has rows");
+            Check(GridContainsText(search, "dataGridView1", "اختبار واجهة"), "search grid contains UI shipment");
+            CloseWindow(search);
+
+            // map form: shipment B has no coords
+            Click(FindById(menu, "button1"));
+            AutomationElement map = WaitForWindow("fromwab", 15);
+            Check(map != null, "map form opened");
+            SetText(FindById(map, "textb"), idB.ToString());
+            Click(FindById(map, "rtgfd"));
+            msg = WaitForDialogText(10);
+            Check(msg.Contains("لا توجد إحداثيات GPS"), "map form: no-coords shipment shows message");
+            DismissDialog();
+
+            // map form: shipment A has coords -> navigation attempted, no app error
+            SetText(FindById(map, "textb"), idA.ToString());
+            Click(FindById(map, "rtgfd"));
+            Thread.Sleep(6000);
+            AutomationElement dlg = FindDialog();
+            if (dlg != null)
+            {
+                string dtext = GetDialogText(dlg);
+                Check(!dtext.Contains("لا توجد إحداثيات") && !dtext.Contains("لم يتم العثور") && !dtext.Contains("خطأ"), "map form: coords shipment shows no app error (dialog was: " + dtext + ")");
+                DismissDialog();
+            }
+            Check(WaitForWindow("fromwab", 5) != null, "map form still open after navigation");
+            CloseWindow(map);
+
+            // logout
+            Click(FindById(menu, "exey"));
+            Check(WaitForWindow("Form1", 10) != null, "logout returns to login");
+
+            Console.WriteLine("ALL UI TESTS PASSED");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("UI TEST FAILED: " + ex.ToString());
+            return 1;
+        }
+        finally
+        {
+            try { if (app != null && !app.HasExited) app.Kill(); } catch { }
+        }
+    }
+
+    static void Check(bool cond, string name)
+    {
+        Console.WriteLine((cond ? "PASS: " : "FAIL: ") + name);
+        if (!cond) throw new Exception("check failed: " + name);
+    }
+
+    static AutomationElement WaitForWindow(string title, int timeoutSec)
+    {
+        DateTime end = DateTime.Now.AddSeconds(timeoutSec);
+        while (DateTime.Now < end)
+        {
+            AutomationElement el = AutomationElement.RootElement.FindFirst(TreeScope.Children,
+                new PropertyCondition(AutomationElement.NameProperty, title));
+            if (el != null) return el;
+            Thread.Sleep(250);
+        }
+        return null;
+    }
+
+    static AutomationElement FindById(AutomationElement parent, string id)
+    {
+        AutomationElement el = parent.FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.AutomationIdProperty, id));
+        if (el == null) throw new Exception("control not found: " + id);
+        return el;
+    }
+
+    static void SetText(AutomationElement el, string text)
+    {
+        ValuePattern vp = (ValuePattern)el.GetCurrentPattern(ValuePattern.Pattern);
+        vp.SetValue(text);
+    }
+
+    static string GetText(AutomationElement el)
+    {
+        return el.Current.Name ?? "";
+    }
+
+    static void Click(AutomationElement el)
+    {
+        InvokePattern ip = (InvokePattern)el.GetCurrentPattern(InvokePattern.Pattern);
+        ip.Invoke();
+    }
+
+    static AutomationElement FindDialog()
+    {
+        return AutomationElement.RootElement.FindFirst(TreeScope.Children,
+            new PropertyCondition(AutomationElement.ClassNameProperty, "#32770"));
+    }
+
+    static string GetDialogText(AutomationElement dlg)
+    {
+        string text = "";
+        AutomationElementCollection texts = dlg.FindAll(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text));
+        foreach (AutomationElement t in texts)
+        {
+            if (!string.IsNullOrEmpty(t.Current.Name)) text += t.Current.Name + " ";
+        }
+        return text.Trim();
+    }
+
+    static string WaitForDialogText(int timeoutSec)
+    {
+        DateTime end = DateTime.Now.AddSeconds(timeoutSec);
+        while (DateTime.Now < end)
+        {
+            AutomationElement dlg = FindDialog();
+            if (dlg != null) return GetDialogText(dlg);
+            Thread.Sleep(250);
+        }
+        throw new Exception("no dialog appeared");
+    }
+
+    static void DismissDialog()
+    {
+        AutomationElement dlg = FindDialog();
+        if (dlg == null) return;
+        AutomationElement btn = dlg.FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.NameProperty, "OK"));
+        if (btn == null)
+        {
+            btn = dlg.FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+        }
+        if (btn == null) throw new Exception("dialog button not found");
+        Click(btn);
+        Thread.Sleep(500);
+    }
+
+    static void CloseWindow(AutomationElement window)
+    {
+        WindowPattern wp = (WindowPattern)window.GetCurrentPattern(WindowPattern.Pattern);
+        wp.Close();
+        Thread.Sleep(500);
+    }
+
+    static int GridRowCount(AutomationElement window, string gridId)
+    {
+        AutomationElement grid = FindById(window, gridId);
+        try
+        {
+            GridPattern gp = (GridPattern)grid.GetCurrentPattern(GridPattern.Pattern);
+            return gp.Current.RowCount;
+        }
+        catch
+        {
+            AutomationElementCollection rows = grid.FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataItem));
+            return rows.Count;
+        }
+    }
+
+    static bool GridContainsText(AutomationElement window, string gridId, string text)
+    {
+        AutomationElement grid = FindById(window, gridId);
+        ControlType[] types = new ControlType[] { ControlType.Text, ControlType.Custom, ControlType.DataItem };
+        foreach (ControlType ct in types)
+        {
+            AutomationElementCollection all = grid.FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ct));
+            foreach (AutomationElement t in all)
+            {
+                if (t.Current.Name != null && t.Current.Name.Contains(text)) return true;
+            }
+        }
+        return false;
+    }
+
+    static int ParseId(string text)
+    {
+        Match m = Regex.Match(text, @"(\d+)\s*$");
+        if (!m.Success) throw new Exception("no id in message: " + text);
+        return int.Parse(m.Groups[1].Value);
+    }
+}
