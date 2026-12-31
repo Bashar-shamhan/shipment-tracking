@@ -68,8 +68,11 @@ jobs:
       - name: Compile UI test
         shell: powershell
         run: |
-          $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          & $csc /nologo /target:exe /out:tests\UiTest.exe /r:System.dll /r:UIAutomationClient.dll /r:UIAutomationTypes.dll tests\UiTest.cs
+          $msbuild = (Get-Command msbuild).Source
+          $csc = Join-Path (Split-Path $msbuild) "Roslyn\csc.exe"
+          $ref = "C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8"
+          if (-not (Test-Path "$ref\UIAutomationClient.dll")) { $ref = "C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\v3.0" }
+          & $csc /nologo /target:exe /out:tests\UiTest.exe /r:System.dll /r:"$ref\UIAutomationClient.dll" /r:"$ref\UIAutomationTypes.dll" tests\UiTest.cs
           if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
 
       - name: Run UI test
