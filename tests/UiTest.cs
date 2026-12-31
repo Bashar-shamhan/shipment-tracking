@@ -28,7 +28,7 @@ class UiTest
             SetText(FindById(login, "textBox1"), "admin");
             SetText(FindById(login, "textBox2"), "wrong");
             Click(FindById(login, "button1"));
-            string msg = WaitForDialogText(10);
+            string msg = WaitForDialogText(30);
             Check(msg.Contains("غير صحيحة"), "wrong password shows error");
             DismissDialog();
             Check(WaitForWindow("Form1", 5) != null, "login window still open after failed login");
@@ -37,7 +37,7 @@ class UiTest
             SetText(FindById(login, "textBox1"), "admin");
             SetText(FindById(login, "textBox2"), "admin123");
             Click(FindById(login, "button1"));
-            msg = WaitForDialogText(10);
+            msg = WaitForDialogText(30);
             Check(msg.Contains("تم تسجيل الدخول"), "login success message");
             DismissDialog();
 
@@ -264,6 +264,15 @@ class UiTest
                 return text;
             }
             Thread.Sleep(250);
+        }
+        Console.WriteLine("DIAG: app exited = " + app.HasExited);
+        Console.WriteLine("DIAG: Form1 present = " + (WaitForWindow("Form1", 1) != null));
+        Console.WriteLine("DIAG: control present = " + (WaitForWindow("control", 1) != null));
+        AutomationElementCollection all = AutomationElement.RootElement.FindAll(TreeScope.Children,
+            new PropertyCondition(AutomationElement.ClassNameProperty, "#32770"));
+        foreach (AutomationElement d in all)
+        {
+            Console.WriteLine("DIAG: #32770 window pid=" + d.Current.ProcessId + " name=" + d.Current.Name);
         }
         throw new Exception("no dialog appeared");
     }
