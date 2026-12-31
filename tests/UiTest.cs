@@ -25,6 +25,7 @@ class UiTest
 
             AutomationElement login = WaitForWindow("Form1", 20);
             Check(login != null, "login window opened");
+            SaveScreenshot(login, "tests\\demo-01-login.png");
 
             // wrong password first
             SetText(FindById(login, "textBox1"), "admin");
@@ -45,6 +46,7 @@ class UiTest
 
             AutomationElement menu = WaitForWindow("control", 15);
             Check(menu != null, "main menu opened");
+            SaveScreenshot(menu, "tests\\demo-02-menu.png");
 
             // add shipment A (with coords)
             Click(FindById(menu, "bhju"));
@@ -57,6 +59,7 @@ class UiTest
             SetText(FindById(add, "txtLatitude"), "15.3694");
             SetText(FindById(add, "txtLongitude"), "44.1910");
             SetText(FindById(add, "comboBoxStatus"), "جديد");
+            SaveScreenshot(add, "tests\\demo-03-add.png");
             Click(FindById(add, "btnSaveShipment"));
             msg = WaitForDialogText(10);
             Check(msg.Contains("تم حفظ الشحنة بنجاح"), "add shipment A saved");
@@ -91,6 +94,7 @@ class UiTest
             Check(GetText(FindById(track, "lblStatus")).Contains("جديد"), "track shows status");
             Check(GetText(FindById(track, "lblCurrentLocation")).Contains("صنعاء"), "track shows location");
             Check(GetText(FindById(track, "lblCurrentLocation")).Contains("15.3694"), "track shows coords");
+            SaveScreenshot(track, "tests\\demo-04-track.png");
             CloseWindow(track);
 
             // view all + update location
@@ -100,7 +104,7 @@ class UiTest
             Click(FindById(view, "btnLoadShipments"));
             Thread.Sleep(2000);
             Click(FindById(view, "dataGridViewShipments"));
-            SaveScreenshot(view, "tests\\viewall.png");
+            SaveScreenshot(view, "tests\\demo-05-viewall.png");
             Console.WriteLine("DIAG: UIA subtree of the grid:");
             DumpTree(FindById(view, "dataGridViewShipments"), 0);
             Console.WriteLine("DIAG: view-all grid rows = " + GridRowCount(view, "dataGridViewShipments"));
@@ -137,6 +141,7 @@ class UiTest
                 Click(FindById(search, "dataGridView1"));
             }
             Check(WaitForGridText(search, "dataGridView1", "اختبار واجهة", 10), "search grid contains UI shipment");
+            SaveScreenshot(search, "tests\\demo-06-search.png");
             CloseWindow(search);
 
             // map form: shipment B has no coords
@@ -161,6 +166,7 @@ class UiTest
                 DismissDialog();
             }
             Check(WaitForWindow("fromwab", 5) != null, "map form still open after navigation");
+            SaveScreenshot(map, "tests\\demo-07-map.png");
             CloseWindow(map);
 
             // logout
