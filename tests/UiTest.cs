@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Automation;
@@ -98,6 +100,9 @@ class UiTest
             Click(FindById(view, "btnLoadShipments"));
             Thread.Sleep(2000);
             Click(FindById(view, "dataGridViewShipments"));
+            SaveScreenshot(view, "tests\\viewall.png");
+            Console.WriteLine("DIAG: UIA subtree of the grid:");
+            DumpTree(FindById(view, "dataGridViewShipments"), 0);
             Console.WriteLine("DIAG: view-all grid rows = " + GridRowCount(view, "dataGridViewShipments"));
             if (!WaitForGridText(view, "dataGridViewShipments", "اختبار واجهة", 10))
             {
@@ -331,6 +336,45 @@ class UiTest
         WindowPattern wp = (WindowPattern)window.GetCurrentPattern(WindowPattern.Pattern);
         wp.Close();
         Thread.Sleep(500);
+    }
+
+    static void SaveScreenshot(AutomationElement window, string path)
+    {
+        // Decisive evidence: a picture of the form as a human sees it.
+        Rect r = window.Current.BoundingRectangle;
+        int x = (int)r.Left, y = (int)r.Top, w = (int)r.Width, h = (int)r.Height;
+        if (w <= 0 || h <= 0) { Console.WriteLine("DIAG: screenshot skipped, window rect is empty"); return; }
+        using (Bitmap bmp = new Bitmap(w, h))
+        {
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.CopyFromScreen(x, y, 0, 0, new Size(w, h));
+            }
+            bmp.Save(path, ImageFormat.Png);
+        }
+        Console.WriteLine("DIAG: screenshot saved to " + path);
+    }
+
+    static void DumpTree(AutomationElement el, int depth)
+    {
+        // Print the UIA subtree so the log shows exactly what the test can see.
+        if (depth > 3) return;
+        string pad = new string(' ', depth * 2);
+        try
+        {
+            Console.WriteLine("DIAG: TREE " + pad + el.Current.ControlType.ProgrammaticName + " name=[" + el.Current.Name + "]");
+        }
+        catch { Console.WriteLine("DIAG: TREE " + pad + "(unreadable)"); return; }
+        if (depth == 3) return;
+        AutomationElementCollection kids;
+        try { kids = el.FindAll(TreeScope.Children, Condition.TrueCondition); }
+        catch { return; }
+        int n = 0;
+        foreach (AutomationElement k in kids)
+        {
+            if (++n > 40) { Console.WriteLine("DIAG: TREE " + pad + "... (more children)"); break; }
+            DumpTree(k, depth + 1);
+        }
     }
 
     static int GridRowCount(AutomationElement window, string gridId)
