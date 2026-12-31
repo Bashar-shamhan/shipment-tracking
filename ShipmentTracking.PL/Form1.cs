@@ -1,13 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
 using System.Linq;
-using System.Data.SqlClient;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using ShipmentTracking.BLL;
 
 
 namespace ShipmentTracking.PL
@@ -15,7 +15,7 @@ namespace ShipmentTracking.PL
     public partial class Form1 : Form
     {
 
-        public static string UserRole = "";            
+        public static string UserRole = "";
         public Form1()
         {
             InitializeComponent();
@@ -36,43 +36,28 @@ namespace ShipmentTracking.PL
                 return;
             }
 
-
-            // 2) الاتصال بقاعدة البيانات والتحقق من المستخدم
-            string connectionString = "Data Source=.\\SQLEXPRESS; Initial Catalog=ShipmentTrackingDB;Integrated Security=True";
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            // 2) تسجيل الدخول عبر طبقة الأعمال (تقارن SHA-256، لا كلمات مرور صريحة)
+            try
             {
-                string query = @"SELECT Role
-                                 FROM   Users
-                                 WHERE  Username = @user
-                                 AND    Password = @pass";   // يُفضَّل تخزين كلمة المرور مجزّأة (hashed)
+                string role = new AuthService().Login(textBox1.Text.Trim(), textBox2.Text);
 
-                SqlCommand cmd = new SqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@user", textBox1.Text.Trim());
-                cmd.Parameters.AddWithValue("@pass", textBox2.Text.Trim());
-
-                try
+                if (role != null)                   // ✅ تسجيل الدخول ناجح
                 {
-                    conn.Open();
-                    object roleObj = cmd.ExecuteScalar();  // يُرجِع الدور إذا وُجد صف واحد فقط
+                    UserRole = role;                // حفظ الدور في متغيّر عام
+                    MessageBox.Show($"تم تسجيل الدخول كـ {UserRole}");
 
-                    if (roleObj != null)                   // ✅ تسجيل الدخول ناجح
-                    {
-                        UserRole = roleObj.ToString();     // حفظ الدور في متغيّر عام
-                        MessageBox.Show($"تم تسجيل الدخول كـ {UserRole}");
-
-                        control main = new control();
-                        main.Show();       // فتح واجهة التحكم
-                        this.Hide();       // إخفاء شاشة الدخول
-                    }
-                    else                                    // ❌ فشل التحقق
-                    {
-                        MessageBox.Show("اسم المستخدم أو كلمة المرور غير صحيحة.");
-                    }
+                    control main = new control();
+                    main.Show();       // فتح واجهة التحكم
+                    this.Hide();       // إخفاء شاشة الدخول
                 }
-                catch (Exception ex)
+                else                                // ❌ فشل التحقق
                 {
-                    MessageBox.Show("خطأ في الاتصال بقاعدة البيانات:\n" + ex.Message);
+                    MessageBox.Show("اسم المستخدم أو كلمة المرور غير صحيحة.");
                 }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("خطأ في الاتصال بقاعدة البيانات:\n" + ex.Message);
             }
         }
 
@@ -80,15 +65,12 @@ namespace ShipmentTracking.PL
         {
             Application.Exit();
         }
-    
 
 
 
 
 
-
-
-private void textBox1_TextChanged(object sender, EventArgs e)
+        private void textBox1_TextChanged(object sender, EventArgs e)
         {
 
         }
@@ -99,6 +81,3 @@ private void textBox1_TextChanged(object sender, EventArgs e)
         }
     }
 }
-
-
-

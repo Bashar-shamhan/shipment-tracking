@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -6,9 +6,9 @@ using System.Drawing;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Data.SqlClient;
 using DGVPrinterHelper;
 using System.Windows.Forms;
+using ShipmentTracking.BLL;
 
 namespace ShipmentTracking.PL
 {
@@ -49,56 +49,33 @@ namespace ShipmentTracking.PL
 
         private void button1_Click(object sender, EventArgs e)
         {
-            string connectionString = "Data Source=.\\SQLEXPRESS; Initial Catalog=ShipmentTrackingDB;Integrated Security=True";
-            string query = "SELECT * FROM Shipments WHERE 1=1";
-            List<SqlParameter> parameters = new List<SqlParameter>();
-
-            // برقم التتبع
+            // برقم التتبع (إن أُدخل — ويجب أن يكون رقماً صحيحاً)
+            int? shipmentId = null;
             if (!string.IsNullOrWhiteSpace(textBox1.Text))
             {
-                query += " AND ShipmentID = @ShipmentID";
-                parameters.Add(new SqlParameter("@ShipmentID", textBox1.Text));
+                int parsedId;
+                if (!int.TryParse(textBox1.Text.Trim(), out parsedId))
+                {
+                    MessageBox.Show("رقم التتبع يجب أن يكون رقماً صحيحاً.");
+                    return;
+                }
+                shipmentId = parsedId;
             }
 
-            // باسم المرسل
-            if (!string.IsNullOrWhiteSpace(textBox3.Text))
+            // باقي المعايير اختيارية — الفارغ يُتجاهل
+            string sender = string.IsNullOrWhiteSpace(textBox3.Text) ? null : textBox3.Text.Trim();
+            string receiver = string.IsNullOrWhiteSpace(textBox2.Text) ? null : textBox2.Text.Trim();
+            string status = string.IsNullOrWhiteSpace(cmbStatus.Text) ? null : cmbStatus.Text.Trim();
+            DateTime? date = dtpDate.Checked ? (DateTime?)dtpDate.Value.Date : null;
+
+            try
             {
-                query += " AND SenderName LIKE @SenderName";
-                parameters.Add(new SqlParameter("@SenderName", "%" + textBox3.Text + "%"));
+                dataGridView1.DataSource = new ShipmentService().SearchShipments(shipmentId, sender, receiver, status, date);
             }
-
-            // باسم المستلم
-            if (!string.IsNullOrWhiteSpace(textBox2.Text))
+            catch (Exception ex)
             {
-                query += " AND ReceiverName LIKE @ReceiverName";
-                parameters.Add(new SqlParameter("@ReceiverName", "%" + textBox2.Text + "%"));
+                MessageBox.Show("حدث خطأ أثناء البحث:\n" + ex.Message);
             }
-
-            // بالحالة
-            if (!string.IsNullOrWhiteSpace(cmbStatus.Text))
-            {
-                query += " AND ShipmentStatus LIKE @Status";
-                parameters.Add(new SqlParameter("@Status", "%" + cmbStatus.Text + "%"));
-            }
-
-            // بالتاريخ (التأكد إن التاريخ مفعل باستخدام Checked)
-            if (dtpDate.Checked)
-            {
-                query += " AND CAST(ShipmentDate AS DATE) = @ShipmentDate";
-                parameters.Add(new SqlParameter("@ShipmentDate", dtpDate.Value.Date));
-            }
-
-            using (SqlConnection conn = new SqlConnection(connectionString))
-            {
-                SqlCommand cmd = new SqlCommand(query, conn);
-                cmd.Parameters.AddRange(parameters.ToArray());
-                SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-                DataTable dt = new DataTable();
-                adapter.Fill(dt);
-                dataGridView1.DataSource = dt;
-            }
-
-
         }
 
         private void btnPrint_Click(object sender, EventArgs e)
