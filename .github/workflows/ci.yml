@@ -81,10 +81,10 @@ jobs:
           & tests\UiTest.exe "ShipmentTracking.PL\bin\Release\ShipmentTracking.PL.exe"
           if ($LASTEXITCODE -ne 0) { throw "UI test failed with exit code $LASTEXITCODE" }
 
-      - name: Upload UI screenshot
+      - name: Upload UI demo screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-screenshot
-          path: tests\viewall.png
+          name: ui-demo-screenshots
+          path: tests\demo-*.png
           if-no-files-found: warn
