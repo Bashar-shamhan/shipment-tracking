@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build solution
+        run: msbuild ShipmentTracking.sln /p:Configuration=Release /p:Platform="Any CPU" /v:minimal
+
+      - name: Create database (LocalDB)
+        shell: powershell
+        run: |
+          $connStr = "Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=master;Integrated Security=True"
+          $sql = Get-Content -Raw Database\Database.sql
+          $batches = $sql -split "(?m)^\s*GO\s*$"
+          $conn = New-Object System.Data.SqlClient.SqlConnection($connStr)
+          $conn.Open()
+          foreach ($b in $batches) {
+            if ($b.Trim() -eq "") { continue }
+            $cmd = $conn.CreateCommand()
+            $cmd.CommandText = $b
+            $cmd.CommandTimeout = 120
+            $cmd.ExecuteNonQuery() | Out-Null
+          }
+          $conn.Close()
+          Write-Host "Database script executed."
+
+      - name: Compile smoke test
+        shell: powershell
+        run: |
+          $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:exe /out:tests\SmokeTest.exe /r:System.dll /r:System.Data.dll /r:System.Configuration.dll /r:ShipmentTracking.PL\bin\Release\ShipmentTracking.BLL.dll /r:ShipmentTracking.PL\bin\Release\ShipmentTracking.DAL.dll tests\SmokeTest.cs
+          if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
+
+      - name: Run smoke test
+        shell: powershell
+        run: |
+          & tests\SmokeTest.exe
+          if ($LASTEXITCODE -ne 0) { throw "smoke test failed with exit code $LASTEXITCODE" }
