@@ -97,7 +97,15 @@ class UiTest
             Check(view != null, "view-all form opened");
             Click(FindById(view, "btnLoadShipments"));
             Thread.Sleep(2000);
+            Click(FindById(view, "dataGridViewShipments"));
             Console.WriteLine("DIAG: view-all grid rows = " + GridRowCount(view, "dataGridViewShipments"));
+            if (!WaitForGridText(view, "dataGridViewShipments", "اختبار واجهة", 10))
+            {
+                Console.WriteLine("DIAG: retrying load");
+                Click(FindById(view, "btnLoadShipments"));
+                Thread.Sleep(2000);
+                Click(FindById(view, "dataGridViewShipments"));
+            }
             Check(WaitForGridText(view, "dataGridViewShipments", "اختبار واجهة", 10), "view-all grid contains UI shipment");
             SetText(FindById(view, "txtTrackingNumber"), idA.ToString());
             SetText(FindById(view, "txtNewLocation"), "تعز");
@@ -114,7 +122,15 @@ class UiTest
             SetText(FindById(search, "textBox3"), "اختبار واجهة");
             Click(FindById(search, "btnSearch"));
             Thread.Sleep(2000);
+            Click(FindById(search, "dataGridView1"));
             Console.WriteLine("DIAG: search grid rows = " + GridRowCount(search, "dataGridView1"));
+            if (!WaitForGridText(search, "dataGridView1", "اختبار واجهة", 10))
+            {
+                Console.WriteLine("DIAG: retrying search");
+                Click(FindById(search, "btnSearch"));
+                Thread.Sleep(2000);
+                Click(FindById(search, "dataGridView1"));
+            }
             Check(WaitForGridText(search, "dataGridView1", "اختبار واجهة", 10), "search grid contains UI shipment");
             CloseWindow(search);
 
@@ -340,6 +356,13 @@ class UiTest
         DateTime end = DateTime.Now.AddSeconds(timeoutSec);
         while (DateTime.Now < end)
         {
+            AutomationElement dlg = FindDialog();
+            if (dlg != null)
+            {
+                string dtext = GetDialogText(dlg);
+                Console.WriteLine("DIALOG: " + dtext);
+                throw new Exception("unexpected dialog while waiting for grid: " + dtext);
+            }
             if (GridContainsText(window, gridId, text)) return true;
             Thread.Sleep(500);
         }
