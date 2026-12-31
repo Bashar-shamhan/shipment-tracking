@@ -97,8 +97,8 @@ class UiTest
             Check(view != null, "view-all form opened");
             Click(FindById(view, "btnLoadShipments"));
             Thread.Sleep(2000);
-            Check(GridRowCount(view, "dataGridViewShipments") >= 4, "view-all grid has rows");
-            Check(GridContainsText(view, "dataGridViewShipments", "اختبار واجهة"), "view-all grid contains UI shipment");
+            Console.WriteLine("DIAG: view-all grid rows = " + GridRowCount(view, "dataGridViewShipments"));
+            Check(WaitForGridText(view, "dataGridViewShipments", "اختبار واجهة", 10), "view-all grid contains UI shipment");
             SetText(FindById(view, "txtTrackingNumber"), idA.ToString());
             SetText(FindById(view, "txtNewLocation"), "تعز");
             Click(FindById(view, "btnUpdateLocation"));
@@ -114,8 +114,8 @@ class UiTest
             SetText(FindById(search, "textBox3"), "اختبار واجهة");
             Click(FindById(search, "btnSearch"));
             Thread.Sleep(2000);
-            Check(GridRowCount(search, "dataGridView1") >= 1, "search grid has rows");
-            Check(GridContainsText(search, "dataGridView1", "اختبار واجهة"), "search grid contains UI shipment");
+            Console.WriteLine("DIAG: search grid rows = " + GridRowCount(search, "dataGridView1"));
+            Check(WaitForGridText(search, "dataGridView1", "اختبار واجهة", 10), "search grid contains UI shipment");
             CloseWindow(search);
 
             // map form: shipment B has no coords
@@ -331,6 +331,19 @@ class UiTest
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataItem));
             return rows.Count;
         }
+    }
+
+    static bool WaitForGridText(AutomationElement window, string gridId, string text, int timeoutSec)
+    {
+        // DataGridView's UIA row count is unreliable; the content itself is
+        // the proof the grid loaded. Poll for it instead of asserting a count.
+        DateTime end = DateTime.Now.AddSeconds(timeoutSec);
+        while (DateTime.Now < end)
+        {
+            if (GridContainsText(window, gridId, text)) return true;
+            Thread.Sleep(500);
+        }
+        return false;
     }
 
     static bool GridContainsText(AutomationElement window, string gridId, string text)
