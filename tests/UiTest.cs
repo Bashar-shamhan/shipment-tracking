@@ -198,8 +198,25 @@ class UiTest
         return el.Current.Name ?? "";
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetCursorPos(int X, int Y);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, System.IntPtr dwExtraInfo);
+    const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+    const uint MOUSEEVENTF_LEFTUP = 0x0004;
+
     static void Click(AutomationElement el)
     {
+        try { el.SetFocus(); } catch { }
+        System.Windows.Point pt;
+        if (el.TryGetClickablePoint(out pt))
+        {
+            SetCursorPos((int)pt.X, (int)pt.Y);
+            mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, System.IntPtr.Zero);
+            mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, System.IntPtr.Zero);
+            Thread.Sleep(300);
+            return;
+        }
         InvokePattern ip = (InvokePattern)el.GetCurrentPattern(InvokePattern.Pattern);
         ip.Invoke();
     }
@@ -212,7 +229,7 @@ class UiTest
         Condition cond = new AndCondition(
             new PropertyCondition(AutomationElement.ClassNameProperty, "#32770"),
             new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id));
-        return AutomationElement.RootElement.FindFirst(TreeScope.Children, cond);
+        return AutomationElement.RootElement.FindFirst(TreeScope.Descendants, cond);
     }
 
     static void DismissForeignDialogs()
