@@ -379,18 +379,20 @@ class UiTest
 
     static int GridRowCount(AutomationElement window, string gridId)
     {
+        // DataGridView's GridPattern.RowCount returns 0 here and its rows are
+        // ControlType.Custom (not DataItem): count the grid's direct children
+        // named "Row N". Includes the empty new-row placeholder.
         AutomationElement grid = FindById(window, gridId);
-        try
+        AutomationElementCollection rows = grid.FindAll(TreeScope.Children,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Custom));
+        int n = 0;
+        foreach (AutomationElement r in rows)
         {
-            GridPattern gp = (GridPattern)grid.GetCurrentPattern(GridPattern.Pattern);
-            return gp.Current.RowCount;
+            string name = "";
+            try { name = r.Current.Name; } catch { }
+            if (name.StartsWith("Row ")) n++;
         }
-        catch
-        {
-            AutomationElementCollection rows = grid.FindAll(TreeScope.Descendants,
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataItem));
-            return rows.Count;
-        }
+        return n;
     }
 
     static bool WaitForGridText(AutomationElement window, string gridId, string text, int timeoutSec)
@@ -415,16 +417,32 @@ class UiTest
 
     static bool GridContainsText(AutomationElement window, string gridId, string text)
     {
+        // DataGridView cells are Custom elements named "SenderName Row 4" etc:
+        // the NAME never holds the cell content. The content lives in the
+        // cell's ValuePattern (TextPattern as fallback). Read the value.
         AutomationElement grid = FindById(window, gridId);
-        ControlType[] types = new ControlType[] { ControlType.Text, ControlType.Custom, ControlType.DataItem };
-        foreach (ControlType ct in types)
+        AutomationElementCollection cells = grid.FindAll(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Custom));
+        foreach (AutomationElement c in cells)
         {
-            AutomationElementCollection all = grid.FindAll(TreeScope.Descendants,
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ct));
-            foreach (AutomationElement t in all)
+            try
             {
-                if (t.Current.Name != null && t.Current.Name.Contains(text)) return true;
+                ValuePattern vp = (ValuePattern)c.GetCurrentPattern(ValuePattern.Pattern);
+                if (vp.Current.Value != null && vp.Current.Value.Contains(text)) return true;
             }
+            catch { }
+            try
+            {
+                TextPattern tp = (TextPattern)c.GetCurrentPattern(TextPattern.Pattern);
+                string t = tp.DocumentRange.GetText(-1);
+                if (t != null && t.Contains(text)) return true;
+            }
+            catch { }
+            try
+            {
+                if (c.Current.Name != null && c.Current.Name.Contains(text)) return true;
+            }
+            catch { }
         }
         return false;
     }
