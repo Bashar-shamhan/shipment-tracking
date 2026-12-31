@@ -56,3 +56,24 @@ jobs:
         run: |
           & tests\SmokeTest.exe
           if ($LASTEXITCODE -ne 0) { throw "smoke test failed with exit code $LASTEXITCODE" }
+
+      - name: Point app at LocalDB
+        shell: powershell
+        run: |
+          $cfg = "ShipmentTracking.PL\bin\Release\ShipmentTracking.PL.exe.config"
+          (Get-Content -Raw $cfg).Replace('.\SQLEXPRESS', '(localdb)\MSSQLLocalDB') | Set-Content $cfg -Encoding UTF8
+          if ((Get-Content -Raw $cfg) -notmatch 'localdb') { throw "config patch failed" }
+          Write-Host "App config now points at LocalDB."
+
+      - name: Compile UI test
+        shell: powershell
+        run: |
+          $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:exe /out:tests\UiTest.exe /r:System.dll /r:UIAutomationClient.dll /r:UIAutomationTypes.dll tests\UiTest.cs
+          if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
+
+      - name: Run UI test
+        shell: powershell
+        run: |
+          & tests\UiTest.exe "ShipmentTracking.PL\bin\Release\ShipmentTracking.PL.exe"
+          if ($LASTEXITCODE -ne 0) { throw "UI test failed with exit code $LASTEXITCODE" }
