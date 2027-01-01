@@ -17,6 +17,11 @@ namespace ShipmentTracking.PL
         public formSerche()
         {
             InitializeComponent();
+            // التاريخ معيار اختياري: يبدأ غير مفعّل، لأن DateTimePicker يبدأ
+            // بخانة الاختيار مفعّلة فيُصفّي البحث على "اليوم" بصمت، فيفشل
+            // البحث باسم المرسل عن أي شحنة من يوم سابق. يفعّله المستخدم
+            // بتأشير الخانة حين يريد فعلاً التصفية حسب التاريخ.
+            dtpDate.Checked = false;
             cmbStatus.Items.Add("جديد");
             cmbStatus.Items.Add("في الطريق");
             cmbStatus.Items.Add("تم التوصيل");
